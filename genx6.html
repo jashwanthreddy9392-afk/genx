@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GenX by JNR's Tech Lab</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif;color:#fff}
+canvas#bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0}
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#intro{position:fixed;top:0;left:0;width:100%;height:100%;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#000;transition:opacity 1.5s}
+#intro.hide{opacity:0;pointer-events:none}
+#intro-text{text-align:center;opacity:0;transition:opacity 2s}
+#intro-text h1{font-size:clamp(1.5rem,4vw,3.5rem);letter-spacing:.3em;text-transform:uppercase;background:linear-gradient(135deg,#7b68ee,#00bfff,#ff4466);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 0 40px rgba(100,100,255,.3);margin-bottom:.5rem}
+#intro-text h2{font-size:clamp(2rem,6vw,5rem);font-weight:900;letter-spacing:.5em;background:linear-gradient(135deg,#ff4466,#7b68ee,#00bfff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#intro-pulse{width:6px;height:6px;background:#7b68ee;border-radius:50%;box-shadow:0 0 20px #7b68ee,0 0 60px #7b68ee;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(2.5);opacity:1}}
+#enter-btn{margin-top:2rem;padding:.8rem 2.5rem;background:transparent;border:1px solid rgba(123,104,238,.5);color:#7b68ee;font-size:1rem;letter-spacing:.3em;cursor:pointer;pointer-events:all;opacity:0;transition:all .5s;text-transform:uppercase}
+#enter-btn:hover{background:rgba(123,104,238,.15);border-color:#7b68ee;box-shadow:0 0 30px rgba(123,104,238,.3)}
+#main-ui{position:fixed;top:0;left:0;width:100%;height:100%;z-index:5;opacity:0;transition:opacity 1.5s;pointer-events:none}
+#main-ui.show{opacity:1;pointer-events:all}
+#cards-container{width:100%;height:100%;position:relative;perspective:1200px}
+.app-card{position:absolute;width:clamp(140px,18vw,200px);height:clamp(180px,22vw,260px);background:rgba(255,255,255,.04);backdrop-filter:blur(20px);border-radius:20px;border:1px solid rgba(123,104,238,.15);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;transition:transform .6s cubic-bezier(.23,1,.32,1),box-shadow .6s,border-color .6s;transform-style:preserve-3d;pointer-events:all}
+.app-card:hover{border-color:rgba(123,104,238,.6);box-shadow:0 0 40px rgba(123,104,238,.2),0 20px 60px rgba(0,0,0,.5),inset 0 0 30px rgba(123,104,238,.05)}
+.app-card .icon{font-size:clamp(2.5rem,4vw,3.5rem);filter:drop-shadow(0 0 10px rgba(123,104,238,.5));transition:transform .5s}
+.app-card:hover .icon{transform:scale(1.15) translateY(-3px)}
+.app-card .name{font-size:clamp(.65rem,1.2vw,.85rem);letter-spacing:.15em;text-transform:uppercase;color:rgba(255,255,255,.7);transition:color .5s}
+.app-card:hover .name{color:#fff}
+.app-card .glow-line{position:absolute;bottom:0;left:15%;width:70%;height:2px;background:linear-gradient(90deg,transparent,#7b68ee,transparent);opacity:0;transition:opacity .5s}
+.app-card:hover .glow-line{opacity:1}
+#expanded-view{position:fixed;top:0;left:0;width:100%;height:100%;z-index:20;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .5s}
+#expanded-view.show{opacity:1;pointer-events:all}
+#expanded-bg{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);backdrop-filter:blur(10px)}
+#expanded-panel{position:relative;width:min(85vw,600px);height:min(75vh,500px);background:rgba(15,10,30,.85);backdrop-filter:blur(30px);border-radius:24px;border:1px solid rgba(123,104,238,.25);overflow:hidden;transform:scale(.8);transition:transform .6s cubic-bezier(.23,1,.32,1);box-shadow:0 0 80px rgba(123,104,238,.15),0 40px 80px rgba(0,0,0,.6)}
+#expanded-view.show #expanded-panel{transform:scale(1)}
+#expanded-close{position:absolute;top:15px;right:20px;font-size:1.5rem;cursor:pointer;color:rgba(255,255,255,.5);z-index:5;transition:color .3s}
+#expanded-close:hover{color:#fff}
+#expanded-content{width:100%;height:100%;overflow-y:auto;padding:2.5rem;scrollbar-width:thin;scrollbar-color:rgba(123,104,238,.3) transparent}
+#expanded-content::-webkit-scrollbar{width:4px}
+#expanded-content::-webkit-scrollbar-thumb{background:rgba(123,104,238,.3);border-radius:2px}
+#expanded-header{text-align:center;margin-bottom:2rem}
+#expanded-header .icon{font-size:3rem;margin-bottom:.5rem}
+#expanded-header h3{font-size:1.3rem;letter-spacing:.2em;margin-bottom:.3rem}
+#expanded-header p{color:rgba(255,255,255,.4);font-size:.75rem;letter-spacing:.1em}
+.exp-section{margin-bottom:2rem;opacity:0;transform:translateY(30px);transition:all .8s}
+.exp-section.visible{opacity:1;transform:translateY(0)}
+.exp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:1rem}
+.exp-item{aspect-ratio:1;background:rgba(123,104,238,.08);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;border:1px solid rgba(123,104,238,.1);transition:all .4s}
+.exp-item:hover{background:rgba(123,104,238,.15);border-color:rgba(123,104,238,.3);transform:scale(1.05)}
+.exp-bar{height:4px;background:rgba(123,104,238,.1);border-radius:2px;margin-top:.8rem;overflow:hidden}
+.exp-bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,#7b68ee,#00bfff);width:0;transition:width 1.5s cubic-bezier(.23,1,.32,1)}
+.exp-wave{display:flex;align-items:end;gap:3px;height:40px;margin-top:1rem}
+.exp-wave span{width:4px;background:linear-gradient(to top,#7b68ee,#00bfff);border-radius:2px;animation:wave 1s ease-in-out infinite}
+@keyframes wave{0%,100%{height:20%}50%{height:100%}}
+.section-title{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-bottom:.5rem}
+#vignette{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6))}
+#scanline{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);opacity:.5}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="vignette"></div>
+<div id="scanline"></div>
+<div id="intro">
+<div id="intro-pulse"></div>
+<div id="intro-text">
+<h1>JNR's Tech Lab</h1>
+<h2>GenX</h2>
+<button id="enter-btn">Enter the Universe</button>
+</div>
+</div>
+<div id="main-ui">
+<div id="cards-container"></div>
+</div>
+<div id="expanded-view">
+<div id="expanded-bg"></div>
+<div id="expanded-panel">
+<div id="expanded-close">✕</div>
+<div id="expanded-content"></div>
+</div>
+</div>
+<script>
+const canvas=document.getElementById('bg'),gl=canvas.getContext('webgl',{antialias:true,alpha:false})||canvas.getContext('experimental-webgl');
+let W,H,mx=0,my=0,scroll=0,time=0,phase=0,introComplete=false;
+const apps=[
+{name:'Instagram',icon:'📸',color:'#E1306C',items:['🌅','🏙️','🌊','🌸','🎨','🌄','🍕','✈️','🎭']},
+{name:'YouTube',icon:'▶️',color:'#FF0000',items:['🎬','🎮','🎵','📺','🎤','🎸','🎯','🎪','🎹']},
+{name:'Netflix',icon:'🎬',color:'#E50914',items:['🦁','🚀','👻','🗡️','🌍','💎','🔮','⚡','🌙']},
+{name:'Spotify',icon:'🎵',color:'#1DB954',items:['🎶','🎧','🎼','🎻','🥁','🎺','🎷','🪗','🎸']},
+{name:'Snapchat',icon:'👻',color:'#FFFC00',items:['😄','🤳','🎭','🌈','⭐','🔥','💫','🎪','🎉']},
+{name:'Discord',icon:'💬',color:'#5865F2',items:['🎮','🤖','📡','🔊','💻','🛡️','⚙️','📝','🎲']},
+{name:'TikTok',icon:'🎵',color:'#ff0050',items:['💃','🕺','🎭','✨','🎤','🎬','🌟','🎪','🔥']},
+{name:'Twitter',icon:'🐦',color:'#1DA1F2',items:['📰','💭','🔄','❤️','📊','🗳️','🌐','📢','🏷️']}
+];
+function resize(){W=canvas.width=canvas.clientWidth;H=canvas.height=canvas.clientHeight;gl.viewport(0,0,W,H)}
+window.addEventListener('resize',resize);
+const vsrc=`attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0,1);}`;
+const fsrc=`
+precision mediump float;
+uniform vec2 u_res;
+uniform float u_time;
+uniform vec2 u_mouse;
+uniform float u_scroll;
+uniform float u_phase;
+
+#define PI 3.14159265
+
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+
+float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+}
+
+float fbm(vec2 p){
+  float v=0.,a=.5;
+  for(int i=0;i<4;i++){v+=a*noise(p);p*=2.1;a*=.5;}
+  return v;
+}
+
+float sdBox(vec2 p,vec2 b){vec2 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
+
+float grid(vec2 p,float s){
+  vec2 q=abs(fract(p*s)-.5);
+  return min(q.x,q.y);
+}
+
+float rod(vec2 p,vec2 a,vec2 b,float r){
+  vec2 pa=p-a,ba=b-a;
+  float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+  return length(pa-ba*h)-r;
+}
+
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*u_res)/min(u_res.x,u_res.y);
+  vec2 ms=(u_mouse-.5)*2.;
+  float t=u_time;
+  vec3 col=vec3(0);
+  
+  // Camera offset
+  vec2 cam=vec2(sin(t*.1)*.05+ms.x*.03, cos(t*.13)*.05+ms.y*.03+u_scroll*.001);
+  uv+=cam;
+  
+  // Stars
+  for(int i=0;i<3;i++){
+    vec2 sp=uv*(.8+float(i)*.6);
+    sp+=vec2(t*.01*float(i+1));
+    float star=pow(hash(floor(sp*80.)),25.);
+    col+=star*vec3(.6,.7,1.)*.8;
+  }
+  
+  // Nebula fog
+  float n1=fbm(uv*1.5+t*.05);
+  float n2=fbm(uv*2.+vec2(t*.03,t*.07));
+  col+=vec3(.15,.05,.25)*n1*.6;
+  col+=vec3(.0,.1,.2)*n2*.4;
+  
+  // Grid lines (robotic backbone)
+  float g1=smoothstep(.02,.0,grid(uv+vec2(t*.02,0.),.8));
+  float g2=smoothstep(.015,.0,grid(uv*rot(.785)+vec2(0.,t*.015),1.2));
+  col+=g1*vec3(.15,.1,.35)*.4;
+  col+=g2*vec3(.05,.15,.3)*.3;
+  
+  // Robotic rods
+  for(int i=0;i<6;i++){
+    float fi=float(i);
+    float angle=fi*.52+t*.05;
+    float r1=.3+fi*.15;
+    vec2 a1=vec2(cos(angle),sin(angle))*r1;
+    vec2 b1=vec2(cos(angle+.8),sin(angle+.8))*(r1+.2);
+    float d=rod(uv,a1,b1,.003);
+    float glow=.003/(.003+d*d);
+    float pulse=.5+.5*sin(t*2.+fi*1.5);
+    col+=glow*mix(vec3(.3,.2,.6),vec3(.0,.5,1.),pulse)*.15;
+  }
+  
+  // Energy wires
+  for(int i=0;i<8;i++){
+    float fi=float(i);
+    float y=sin(uv.x*3.+t*.3+fi*1.1)*.3+fi*.08-.3;
+    float wire=abs(uv.y-y);
+    float glow=.001/(.001+wire*wire);
+    float pulse=.5+.5*sin(t*3.+fi*2.+uv.x*5.);
+    col+=glow*mix(vec3(.5,.1,.2),vec3(.1,.3,.8),pulse)*.06;
+  }
+  
+  // Mechanical circles
+  for(int i=0;i<3;i++){
+    float fi=float(i);
+    float radius=.15+fi*.2+sin(t*.2+fi)*.05;
+    vec2 center=vec2(sin(t*.1+fi*2.)*.3,cos(t*.13+fi*1.5)*.2);
+    float ring=abs(length(uv-center)-radius);
+    float glow=.002/(.002+ring*ring);
+    col+=glow*vec3(.4,.2,.7)*.2;
+    // Ring segments
+    float angle=atan(uv.y-center.y,uv.x-center.x);
+    float seg=smoothstep(.05,.0,abs(sin(angle*4.+t+fi)));
+    col+=glow*seg*vec3(.1,.4,.9)*.15;
+  }
+  
+  // Floating particles
+  for(int i=0;i<15;i++){
+    float fi=float(i);
+    vec2 pp=vec2(sin(t*.15+fi*1.7)*.8,cos(t*.12+fi*2.1)*.6);
+    pp+=vec2(sin(fi*3.)*.3,cos(fi*4.)*.3);
+    float pd=length(uv-pp);
+    float pg=.0005/(.0005+pd*pd);
+    col+=pg*mix(vec3(.5,.3,.8),vec3(.1,.6,1.),sin(fi)*.5+.5)*.3;
+  }
+  
+  // Central glow
+  float cg=length(uv);
+  col+=vec3(.1,.05,.2)*exp(-cg*2.)*.5;
+  
+  // Chromatic aberration
+  vec3 finalCol=col;
+  float ca=.002;
+  
+  // Vignette
+  vec2 vuv=gl_FragCoord.xy/u_res;
+  float vig=1.-dot((vuv-.5)*1.2,(vuv-.5)*1.2);
+  finalCol*=vig;
+  
+  // Film grain
+  float grain=hash(uv*t*100.)*.05;
+  finalCol+=grain;
+  
+  // Phase fade
+  if(u_phase<1.){finalCol*=u_phase;}
+  
+  // Bloom-like glow
+  finalCol=1.-exp(-finalCol*1.5);
+  
+  // Color grading
+  finalCol=pow(finalCol,vec3(.9,.95,1.));
+  
+  gl_FragColor=vec4(finalCol,1);
+}`;
+
+function createShader(t,s){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh}
+function createProgram(v,f){const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);return p}
+
+const vs=createShader(gl.VERTEX_SHADER,vsrc);
+const fs=createShader(gl.FRAGMENT_SHADER,fsrc);
+const prog=createProgram(vs,fs);
+
+const buf=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+
+const aPos=gl.getAttribLocation(prog,'a_pos');
+const uRes=gl.getUniformLocation(prog,'u_res');
+const uTime=gl.getUniformLocation(prog,'u_time');
+const uMouse=gl.getUniformLocation(prog,'u_mouse');
+const uScroll=gl.getUniformLocation(prog,'u_scroll');
+const uPhase=gl.getUniformLocation(prog,'u_phase');
+
+gl.useProgram(prog);
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos,2,gl.FLOAT,false,0,0);
+
+document.addEventListener('mousemove',e=>{mx=e.clientX/W;my=1-e.clientY/H});
+document.addEventListener('touchmove',e=>{mx=e.touches[0].clientX/W;my=1-e.touches[0].clientY/H},{passive:true});
+document.addEventListener('wheel',e=>{scroll+=e.deltaY*.1},{passive:true});
+
+// Audio context
+let audioCtx=null,audioStarted=false;
+function initAudio(){
+  if(audioStarted)return;
+  audioStarted=true;
+  try{
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    // Deep ambient drone
+    const osc1=audioCtx.createOscillator();
+    const gain1=audioCtx.createGain();
+    osc1.type='sine';osc1.frequency.value=55;
+    gain1.gain.value=.06;
+    osc1.connect(gain1);gain1.connect(audioCtx.destination);
+    osc1.start();
+    
+    const osc2=audioCtx.createOscillator();
+    const gain2=audioCtx.createGain();
+    osc2.type='sine';osc2.frequency.value=82.5;
+    gain2.gain.value=.03;
+    osc2.connect(gain2);gain2.connect(audioCtx.destination);
+    osc2.start();
+    
+    const osc3=audioCtx.createOscillator();
+    const gain3=audioCtx.createGain();
+    osc3.type='triangle';osc3.frequency.value=110;
+    gain3.gain.value=.015;
+    osc3.connect(gain3);gain3.connect(audioCtx.destination);
+    osc3.start();
+    
+    // LFO for pulsing
+    const lfo=audioCtx.createOscillator();
+    const lfoGain=audioCtx.createGain();
+    lfo.frequency.value=.3;
+    lfoGain.gain.value=.02;
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain1.gain);
+    lfo.start();
+  }catch(e){}
+}
+
+function playClick(){
+  if(!audioCtx)return;
+  try{
+    const o=audioCtx.createOscillator();
+    const g=audioCtx.createGain();
+    o.type='sine';o.frequency.value=220;
+    o.frequency.exponentialRampToValueAtTime(110,audioCtx.currentTime+.2);
+    g.gain.value=.08;g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.3);
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start();o.stop(audioCtx.currentTime+.3);
+  }catch(e){}
+}
+
+// Intro sequence
+const introEl=document.getElementById('intro');
+const introText=document.getElementById('intro-text');
+const enterBtn=document.getElementById('enter-btn');
+const mainUI=document.getElementById('main-ui');
+
+setTimeout(()=>{introText.style.opacity='1'},2000);
+setTimeout(()=>{enterBtn.style.opacity='1'},3500);
+
+enterBtn.addEventListener('click',()=>{
+  initAudio();
+  playClick();
+  introEl.classList.add('hide');
+  setTimeout(()=>{introEl.style.display='none';introComplete=true;mainUI.classList.add('show');createCards()},1500);
+});
+
+// Cards
+const container=document.getElementById('cards-container');
+let cardEls=[];
+
+function createCards(){
+  apps.forEach((app,i)=>{
+    const card=document.createElement('div');
+    card.className='app-card';
+    card.innerHTML=`<div class="icon">${app.icon}</div><div class="name">${app.name}</div><div class="glow-line"></div>`;
+    
+    // Position cards in a nice layout
+    const cols=Math.min(4,Math.ceil(Math.sqrt(apps.length)));
+    const rows=Math.ceil(apps.length/cols);
+    const col=i%cols;
+    const row=Math.floor(i/cols);
+    const xSpacing=100/cols;
+    const ySpacing=100/rows;
+    const x=xSpacing*(col+.5);
+    const y=ySpacing*(row+.5);
+    
+    card.style.left=`calc(${x}% - ${card.offsetWidth/2||90}px)`;
+    card.style.top=`calc(${y}% - ${card.offsetHeight/2||120}px)`;
+    card.style.left=`${x-9}%`;
+    card.style.top=`${y-12}%`;
+    
+    card.dataset.index=i;
+    card.dataset.baseX=x-9;
+    card.dataset.baseY=y-12;
+    
+    card.addEventListener('mouseenter',()=>playClick());
+    card.addEventListener('click',()=>openCard(i));
+    
+    container.appendChild(card);
+    cardEls.push(card);
+    
+    // Animate in
+    card.style.opacity='0';
+    card.style.transform='translateY(60px) scale(.8)';
+    setTimeout(()=>{
+      card.style.transition='all 1s cubic-bezier(.23,1,.32,1)';
+      card.style.opacity='1';
+      card.style.transform='translateY(0) scale(1)';
+    },200+i*150);
+  });
+}
+
+// Card animations
+function animateCards(){
+  cardEls.forEach((card,i)=>{
+    const baseX=parseFloat(card.dataset.baseX);
+    const baseY=parseFloat(card.dataset.baseY);
+    const t=time;
+    const floatY=Math.sin(t*.5+i*1.3)*8;
+    const floatX=Math.cos(t*.3+i*1.7)*4;
+    const rotX=(my-.5)*8;
+    const rotY=(mx-.5)*8;
+    const rotZ=Math.sin(t*.2+i)*2;
+    card.style.transform=`translate(${floatX}px,${floatY}px) perspective(800px) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`;
+  });
+}
+
+// Expanded view
+const expandedView=document.getElementById('expanded-view');
+const expandedPanel=document.getElementById('expanded-panel');
+const expandedContent=document.getElementById('expanded-content');
+const expandedClose=document.getElementById('expanded-close');
+const expandedBg=document.getElementById('expanded-bg');
+
+function openCard(index){
+  playClick();
+  const app=apps[index];
+  
+  let contentHTML=`
+    <div id="expanded-header">
+      <div class="icon">${app.icon}</div>
+      <h3>${app.name}</h3>
+      <p>Powered by GenX Universe</p>
+    </div>
+  `;
+  
+  // Different content per app type
+  if(app.name==='Spotify'){
+    contentHTML+=`
+      <div class="exp-section"><div class="section-title">Now Playing</div>
+        <div style="text-align:center;font-size:3rem;margin:1rem 0">🎧</div>
+        <div style="text-align:center;color:rgba(255,255,255,.6);font-size:.85rem">Cosmic Frequency — GenX OST</div>
+        <div class="exp-bar"><div class="exp-bar-fill" data-width="65"></div></div>
+        <div class="exp-wave">${Array(20).fill(0).map((_,i)=>`<span style="animation-delay:${i*.05}s"></span>`).join('')}</div>
+      </div>
+      <div class="exp-section"><div class="section-title">Playlists</div>
+        <div class="exp-grid">${app.items.map(e=>`<div class="exp-item">${e}</div>`).join('')}</div>
+      </div>
+    `;
+  }else if(app.name==='Netflix'){
+    contentHTML+=`
+      <div class="exp-section"><div class="section-title">Trending Now</div>
+        <div style="display:flex;gap:10px;overflow-x:auto;padding:10px 0">${app.items.map(e=>`<div style="min-width:80px;height:110px;background:rgba(123,104,238,.08);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:2rem;border:1px solid rgba(123,104,238,.1)">${e}</div>`).join('')}</div>
+      </div>
+      <div class="exp-section"><div class="section-title">Categories</div>
+        <div class="exp-grid">${['Action','Sci-Fi','Drama','Horror','Comedy','Anime','Docs','Thriller','Fantasy'].map(c=>`<div class="exp-item" style="font-size:.6rem;letter-spacing:.1em">${c}</div>`).join('')}</div>
+      </div>
+    `;
+  }else{
+    contentHTML+=`
+      <div class="exp-section"><div class="section-title">Feed</div>
+        <div class="exp-grid">${app.items.map(e=>`<div class="exp-item">${e}</div>`).join('')}</div>
+      </div>
+      <div class="exp-section"><div class="section-title">Activity</div>
+        <div class="exp-bar"><div class="exp-bar-fill" data-width="78"></div></div>
+        <div class="exp-bar" style="margin-top:6px"><div class="exp-bar-fill" data-width="52"></div></div>
+        <div class="exp-bar" style="margin-top:6px"><div class="exp-bar-fill" data-width="91"></div></div>
+      </div>
+      <div class="exp-section"><div class="section-title">Discover</div>
+        <div class="exp-grid">${app.items.slice().reverse().map(e=>`<div class="exp-item">${e}</div>`).join('')}</div>
+      </div>
+    `;
+  }
+  
+  expandedContent.innerHTML=contentHTML;
+  expandedView.classList.add('show');
+  expandedPanel.style.borderColor=app.color+'66';
+  
+  // Animate sections in
+  setTimeout(()=>{
+    expandedContent.querySelectorAll('.exp-section').forEach((s,i)=>{
+      setTimeout(()=>s.classList.add('visible'),200+i*200);
+    });
+    expandedContent.querySelectorAll('.exp-bar-fill').forEach(b=>{
+      setTimeout(()=>{b.style.width=b.dataset.width+'%'},500);
+    });
+  },100);
+}
+
+expandedClose.addEventListener('click',()=>{playClick();expandedView.classList.remove('show')});
+expandedBg.addEventListener('click',()=>{playClick();expandedView.classList.remove('show')});
+
+// Scroll observation for expanded content
+const expContent=document.getElementById('expanded-content');
+expContent.addEventListener('scroll',()=>{
+  const sections=expContent.querySelectorAll('.exp-section');
+  sections.forEach(s=>{
+    const rect=s.getBoundingClientRect();
+    const panelRect=expandedPanel.getBoundingClientRect();
+    if(rect.top<panelRect.bottom-50)s.classList.add('visible');
+  });
+});
+
+// Main render loop
+function render(t){
+  time=t*.001;
+  if(!introComplete)phase=Math.min(phase+.005,.8);
+  else phase=Math.min(phase+.01,1);
+  
+  gl.uniform2f(uRes,W,H);
+  gl.uniform1f(uTime,time);
+  gl.uniform2f(uMouse,mx,my);
+  gl.uniform1f(uScroll,scroll);
+  gl.uniform1f(uPhase,phase);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  
+  if(introComplete)animateCards();
+  
+  requestAnimationFrame(render);
+}
+
+resize();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
